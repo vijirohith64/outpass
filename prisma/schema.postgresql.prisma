@@ -1,0 +1,369 @@
+// Dhanalakshmi Srinivasan University - Digital Outpass Management System
+// PostgreSQL Production Schema with High-Concurrency Performance Indexes
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. users
+model User {
+  id             String    @id @default(cuid())
+  username       String    @unique // Register Number for Student, Staff ID / email for Staff
+  email          String?   @unique
+  passwordHash   String
+  role           String    // STUDENT, MENTOR, HOD, ASSISTANT_DIRECTOR, WARDEN, WATCHMAN, SUPER_ADMIN
+  name           String
+  mobile         String?
+  designation    String?   // e.g. "Assistant Professor", "Head of Department", "Chief Warden", "Security Supervisor"
+  staffId        String?   // Official staff ID (e.g. DSU-FAC-0101)
+  isFirstLogin   Boolean   @default(true)
+  isActive       Boolean   @default(true)
+  isDeleted      Boolean   @default(false)
+  departmentId   String?
+  hostelId       String?
+  gateName       String?   // For watchman, e.g. "Main Gate 1"
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  studentProfile Student?  @relation("UserStudent")
+  mentorStudents Student[] @relation("MentorAssigned")
+  hodStudents    Student[] @relation("HodAssigned")
+  deanStudents   Student[] @relation("DeanAssigned")
+  wardenHostels  Hostel[]  @relation("WardenHostel")
+
+  approvals      OutpassApproval[]
+  exitRecords    ExitRecord[]
+  returnRecords  ReturnRecord[]
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+
+  department     Department? @relation(fields: [departmentId], references: [id])
+  hostel         Hostel?     @relation("StaffHostel", fields: [hostelId], references: [id])
+
+  @@index([role])
+  @@index([role, isActive])
+  @@index([staffId])
+  @@index([departmentId])
+  @@index([hostelId])
+  @@map("users")
+}
+
+// 2. students
+model Student {
+  id              String         @id @default(cuid())
+  userId          String         @unique
+  user            User           @relation("UserStudent", fields: [userId], references: [id], onDelete: Cascade)
+  registerNumber  String         @unique
+  departmentId    String
+  courseId        String?
+  year            String         // e.g., "I Year", "II Year", "III Year", "IV Year"
+  section         String         // e.g., "A", "B", "C"
+  studentMobile   String
+  parentMobile    String
+  hostelId        String
+  block           String?        // e.g. "Block A", "Rose Block"
+  roomNumber      String
+  mentorId        String         // User ID of Mentor
+  hodId           String         // User ID of HOD
+  deanId          String?        // User ID of Dean
+  photoUrl        String?        @default("/images/default-avatar.svg")
+  isDeleted       Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  department      Department     @relation(fields: [departmentId], references: [id])
+  course          Course?        @relation(fields: [courseId], references: [id])
+  hostel          Hostel         @relation(fields: [hostelId], references: [id])
+  mentor          User           @relation("MentorAssigned", fields: [mentorId], references: [id])
+  hod             User           @relation("HodAssigned", fields: [hodId], references: [id])
+  dean            User?          @relation("DeanAssigned", fields: [deanId], references: [id])
+
+  outpassRequests OutpassRequest[]
+  exitRecords     ExitRecord[]
+  returnRecords   ReturnRecord[]
+
+  @@index([registerNumber])
+  @@index([departmentId])
+  @@index([hostelId])
+  @@index([mentorId])
+  @@index([hodId])
+  @@index([deanId])
+  @@index([departmentId, year, section])
+  @@index([hostelId, roomNumber])
+  @@map("students")
+}
+
+// 3. departments
+model Department {
+  id          String     @id @default(cuid())
+  code        String     @unique // e.g. "CSE", "ECE", "MECH", "CIVIL", "AIDS"
+  name        String     // e.g. "Computer Science & Engineering"
+  hodUserId   String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  courses     Course[]
+  students    Student[]
+  faculty     User[]
+
+  @@map("departments")
+}
+
+// 4. courses
+model Course {
+  id           String      @id @default(cuid())
+  code         String      @unique // e.g. "BTECH-CSE"
+  name         String      // e.g. "Bachelor of Technology in Computer Science & Engineering"
+  departmentId String
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  department   Department  @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  students     Student[]
+
+  @@index([departmentId])
+  @@map("courses")
+}
+
+// 5. hostels
+model Hostel {
+  id          String     @id @default(cuid())
+  name        String     // e.g. "Cauvery Boys Hostel", "Bhavani Girls Hostel"
+  block       String?    // e.g. "Block A", "Block B"
+  gender      String     // "MALE", "FEMALE", "COED"
+  wardenId    String?    // User ID of assigned warden
+  warden      User?      @relation("WardenHostel", fields: [wardenId], references: [id])
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  rooms       Room[]
+  students    Student[]
+  staff       User[]     @relation("StaffHostel")
+
+  @@index([wardenId])
+  @@map("hostels")
+}
+
+// 6. rooms
+model Room {
+  id          String     @id @default(cuid())
+  hostelId    String
+  block       String?
+  roomNumber  String
+  capacity    Int        @default(4)
+  occupied    Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  hostel      Hostel     @relation(fields: [hostelId], references: [id], onDelete: Cascade)
+
+  @@unique([hostelId, roomNumber])
+  @@index([hostelId])
+  @@map("rooms")
+}
+
+// 7. outpass_requests
+model OutpassRequest {
+  id               String            @id @default(cuid())
+  requestNumber    String            @unique // e.g. "DSU-OP-2026-0001"
+  studentId        String
+  student          Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  // Category: DAY_PASS or REGULAR_OUTPASS
+  category         String            @default("REGULAR_OUTPASS")
+
+  reason           String
+  destination      String
+  departureDate    String            // YYYY-MM-DD
+  departureTime    String            // HH:mm
+  returnDate       String            // YYYY-MM-DD
+  returnTime       String            // HH:mm
+  parentMobile     String
+  emergencyContact String
+
+  // Workflow status
+  // DAY_PASS: PENDING_MENTOR -> PENDING_WARDEN -> READY_FOR_EXIT -> OUTSIDE_CAMPUS -> RETURNED
+  // REGULAR_OUTPASS: PENDING_MENTOR -> PENDING_HOD -> PENDING_AD -> PENDING_WARDEN -> READY_FOR_EXIT -> OUTSIDE_CAMPUS -> RETURNED
+  // Or REJECTED / CANCELLED / EXPIRED
+  status           String            @default("PENDING_MENTOR")
+  currentStage     String            @default("MENTOR") // MENTOR, HOD, ASSISTANT_DIRECTOR, WARDEN, GATE, COMPLETED
+
+  rejectionReason  String?
+  rejectedByRole   String?
+  rejectedByName   String?
+  rejectedAt       DateTime?
+
+  // Administrative override tracking
+  isOverridden     Boolean           @default(false)
+  overrideReason   String?
+  overriddenBy     String?
+  overriddenAt     DateTime?
+
+  isDeleted        Boolean           @default(false)
+
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  approvals        OutpassApproval[]
+  qrCode           OutpassQrCode?
+  exitRecord       ExitRecord?
+  returnRecord     ReturnRecord?
+
+  @@index([studentId])
+  @@index([category])
+  @@index([status])
+  @@index([category, status])
+  @@index([departureDate])
+  @@index([returnDate])
+  @@index([createdAt])
+  @@map("outpass_requests")
+}
+
+// 8. outpass_approvals
+model OutpassApproval {
+  id               String         @id @default(cuid())
+  outpassRequestId String
+  outpassRequest   OutpassRequest @relation(fields: [outpassRequestId], references: [id], onDelete: Cascade)
+
+  stage            String         // MENTOR, HOD, ASSISTANT_DIRECTOR, WARDEN, ADMIN_OVERRIDE
+  approverId       String
+  approver         User           @relation(fields: [approverId], references: [id])
+  approverName     String
+  approverRole     String
+  status           String         // APPROVED, REJECTED, NOT_REQUIRED
+  remarks          String?
+  timestamp        DateTime       @default(now())
+
+  @@index([outpassRequestId])
+  @@index([approverId])
+  @@index([status])
+  @@index([stage])
+  @@index([outpassRequestId, stage, status])
+  @@index([timestamp])
+  @@map("outpass_approvals")
+}
+
+// 9. outpass_qr_codes
+model OutpassQrCode {
+  id               String         @id @default(cuid())
+  outpassRequestId String         @unique
+  outpassRequest   OutpassRequest @relation(fields: [outpassRequestId], references: [id], onDelete: Cascade)
+
+  qrPayload        String         @unique // Secure cryptographic token e.g. "DSU_SEC_xxx"
+  qrCodeDataUrl    String?        // Base64 QR code image preview
+  generatedAt      DateTime       @default(now())
+  expiresAt        DateTime
+  isValid          Boolean        @default(true)
+  scanCount        Int            @default(0)
+
+  @@index([isValid])
+  @@index([expiresAt])
+  @@map("outpass_qr_codes")
+}
+
+// 10. exit_records
+model ExitRecord {
+  id               String         @id @default(cuid())
+  outpassRequestId String         @unique
+  outpassRequest   OutpassRequest @relation(fields: [outpassRequestId], references: [id], onDelete: Cascade)
+
+  studentId        String
+  student          Student        @relation(fields: [studentId], references: [id])
+  watchmanId       String
+  watchman         User           @relation(fields: [watchmanId], references: [id])
+  watchmanName     String
+  exitGate         String         @default("Main Gate 1")
+  exitTimestamp    DateTime       @default(now())
+  remarks          String?
+
+  @@index([studentId])
+  @@index([watchmanId])
+  @@index([exitTimestamp])
+  @@index([exitGate])
+  @@map("exit_records")
+}
+
+// 11. return_records
+model ReturnRecord {
+  id                  String         @id @default(cuid())
+  outpassRequestId    String         @unique
+  outpassRequest      OutpassRequest @relation(fields: [outpassRequestId], references: [id], onDelete: Cascade)
+
+  studentId           String
+  student             Student        @relation(fields: [studentId], references: [id])
+  watchmanId          String
+  watchman            User           @relation(fields: [watchmanId], references: [id])
+  watchmanName        String
+  returnGate          String         @default("Main Gate 1")
+  returnTimestamp     DateTime       @default(now())
+  isLate              Boolean        @default(false)
+  lateDurationMinutes Int            @default(0)
+  remarks             String?
+
+  @@index([studentId])
+  @@index([watchmanId])
+  @@index([returnTimestamp])
+  @@index([isLate])
+  @@index([returnGate])
+  @@map("return_records")
+}
+
+// 12. notifications
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO, APPROVAL, REJECTION, EXIT, RETURN, ALERT
+  read      Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([userId, read])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// 13. audit_logs
+model AuditLog {
+  id             String   @id @default(cuid())
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName       String?
+  userRole       String?
+  action         String   // e.g. "LOGIN", "SUBMIT_OUTPASS", "APPROVE_MENTOR", "ADMIN_OVERRIDE", "ALLOW_EXIT"
+  entityType     String   // "OUTPASS", "USER", "STUDENT", "SYSTEM"
+  entityId       String?
+  details        String?
+  affectedRecord String?
+  previousValue  String?
+  updatedValue   String?
+  ipAddress      String?  @default("127.0.0.1")
+  timestamp      DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([entityType])
+  @@index([entityId])
+  @@index([timestamp])
+  @@map("audit_logs")
+}
+
+// 14. system_settings
+model SystemSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_settings")
+}
