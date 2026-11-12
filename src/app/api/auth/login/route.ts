@@ -151,8 +151,31 @@ export async function POST(request: Request) {
     return response;
   } catch (error: any) {
     console.error('Login API error:', error);
+    const msg = error?.message || '';
+    const isDbError =
+      msg.includes("Can't reach database server") ||
+      msg.includes('connection') ||
+      msg.includes('connect') ||
+      msg.includes('ECONNREFUSED') ||
+      error?.code === 'P1001' ||
+      error?.code === 'P1000' ||
+      error?.code === 'P1017';
+
+    let userFacingError = 'Authentication service error. Please try again.';
+    if (isDbError) {
+      if (process.env.VERCEL) {
+        userFacingError =
+          'Database connection failed on Vercel. Please ensure DATABASE_URL in Vercel Project Settings points to an accessible cloud PostgreSQL database (e.g. AWS RDS, Neon, Supabase) and is not set to localhost.';
+      } else {
+        userFacingError =
+          'Local database connection failed. Please ensure PostgreSQL is running on port 5433.';
+      }
+    } else if (msg) {
+      userFacingError = `Authentication error: ${msg}`;
+    }
+
     return NextResponse.json(
-      { error: 'Internal server error during authentication' },
+      { error: userFacingError, code: error?.code },
       { status: 500 }
     );
   }
