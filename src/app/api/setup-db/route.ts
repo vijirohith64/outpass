@@ -15,20 +15,21 @@ export async function POST(request: NextRequest) {
 }
 
 async function handleSetup(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const secret = searchParams.get('secret');
-
-  // Security check: require secret 'dsu2026' unless database has zero users
-  let hasExistingUsers = false;
   try {
-    const userCount = await prisma.user.count();
-    if (userCount > 0) {
-      hasExistingUsers = true;
+    const { searchParams } = new URL(request.url);
+    const secret = searchParams.get('secret');
+
+    // Security check: require secret 'dsu2026' unless database has zero users
+    let hasExistingUsers = false;
+    try {
+      const userCount = await prisma.user.count();
+      if (userCount > 0) {
+        hasExistingUsers = true;
+      }
+    } catch (e) {
+      // Tables don't exist yet, which is expected
+      hasExistingUsers = false;
     }
-  } catch (e) {
-    // Tables don't exist yet, which is expected
-    hasExistingUsers = false;
-  }
 
   if (hasExistingUsers && secret !== 'dsu2026') {
     return NextResponse.json(
@@ -275,4 +276,16 @@ async function handleSetup(request: NextRequest) {
       { role: 'Student', username: '920421104001', password: 'Password@123' },
     ],
   });
+  } catch (fatalErr: any) {
+    console.error('Fatal setup error:', fatalErr);
+    return NextResponse.json(
+      {
+        success: false,
+        error: fatalErr?.message || 'Database initialization encountered an unexpected error.',
+        hint: 'Please copy the complete SQL and run it in the Supabase Dashboard -> SQL Editor.',
+      },
+      { status: 500 }
+    );
+  }
 }
+
