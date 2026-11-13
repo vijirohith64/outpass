@@ -18,18 +18,30 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { SUPABASE_INIT_SQL } from '@/lib/supabaseInitSql';
+import { SUPABASE_SEED_SQL } from '@/lib/supabaseSeedSql';
 
 export default function SetupDatabasePage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedInit, setCopiedInit] = useState(false);
+  const [copiedSeed, setCopiedSeed] = useState(false);
 
-  const handleCopySql = async () => {
+  const handleCopySeedSql = async () => {
+    try {
+      await navigator.clipboard.writeText(SUPABASE_SEED_SQL);
+      setCopiedSeed(true);
+      setTimeout(() => setCopiedSeed(false), 3000);
+    } catch (e) {
+      alert('Unable to copy automatically. Please open /api/supabase-seed to view and copy.');
+    }
+  };
+
+  const handleCopyInitSql = async () => {
     try {
       await navigator.clipboard.writeText(SUPABASE_INIT_SQL);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 3000);
+      setCopiedInit(true);
+      setTimeout(() => setCopiedInit(false), 3000);
     } catch (e) {
       alert('Unable to copy automatically. Please open /api/supabase-sql to view and copy the raw SQL.');
     }
@@ -194,18 +206,35 @@ export default function SetupDatabasePage() {
 
               <div className="flex flex-wrap items-center gap-3">
                 <button
-                  onClick={handleCopySql}
+                  onClick={handleCopySeedSql}
                   className="px-4 py-2.5 bg-[#4A151B] hover:bg-[#360E13] text-white text-xs font-bold rounded-xl shadow transition flex items-center gap-2"
                 >
-                  {copied ? (
+                  {copiedSeed ? (
                     <>
                       <Check className="w-4 h-4 text-emerald-400" />
-                      <span>Copied SQL to Clipboard!</span>
+                      <span>Copied Accounts Seed SQL!</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-4 h-4 text-[#D4AF37]" />
-                      <span>Copy Complete Initialization SQL</span>
+                      <span>Copy Accounts Seed SQL (Fix &quot;User Not Found&quot;)</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  onClick={handleCopyInitSql}
+                  className="px-4 py-2.5 bg-white hover:bg-[#FAF8F5] border border-[#DEC48E] text-[#4A151B] text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-2"
+                >
+                  {copiedInit ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-600" />
+                      <span>Copied Full Schema SQL!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 text-[#C5A059]" />
+                      <span>Copy Full Schema SQL</span>
                     </>
                   )}
                 </button>
@@ -221,11 +250,11 @@ export default function SetupDatabasePage() {
                 </a>
 
                 <a
-                  href="/api/supabase-sql"
+                  href="/api/supabase-seed"
                   target="_blank"
                   className="px-3 py-2 text-[11px] text-[#8C7E6F] hover:text-[#4A151B] font-semibold flex items-center gap-1 underline"
                 >
-                  <span>View Raw SQL</span>
+                  <span>View Seed SQL</span>
                 </a>
               </div>
 
@@ -234,15 +263,15 @@ export default function SetupDatabasePage() {
                 <div className="font-bold text-[#4A151B]">Simple 3-Step Execution:</div>
                 <div className="flex items-start gap-2">
                   <span className="font-bold text-[#C5A059]">1.</span>
-                  <span>Click <strong>&quot;Copy Complete Initialization SQL&quot;</strong> above.</span>
+                  <span>Click <strong>&quot;Copy Accounts Seed SQL&quot;</strong> above.</span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="font-bold text-[#C5A059]">2.</span>
-                  <span>Open your Supabase Project &rarr; Click <strong>SQL Editor</strong> in the left sidebar &rarr; Click <strong>New Query</strong>.</span>
+                  <span>In Supabase Dashboard &rarr; <strong>SQL Editor</strong> &rarr; Click <strong>New Query</strong>.</span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="font-bold text-[#C5A059]">3.</span>
-                  <span>Paste into the query box and click the green <strong>Run</strong> button (or press <code>Ctrl+Enter</code>).</span>
+                  <span>Paste and click the green <strong>Run</strong> button (or press <code>Ctrl+Enter</code>).</span>
                 </div>
               </div>
             </div>
