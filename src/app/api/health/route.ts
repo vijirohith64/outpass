@@ -31,7 +31,25 @@ export async function GET() {
   try {
     // Probe database connectivity
     await prisma.$queryRaw`SELECT 1;`;
-    const userCount = await prisma.user.count();
+    
+    let userCount = 0;
+    try {
+      userCount = await prisma.user.count();
+    } catch (tableErr: any) {
+      if (tableErr.code === 'P2021' || tableErr.message?.includes('does not exist')) {
+        return NextResponse.json(
+          {
+            status: 'tables_missing',
+            database: 'connected',
+            error: 'Connected to Supabase PostgreSQL, but database tables (users, outpasses, etc.) do not exist yet.',
+            hint: 'Run "node scripts/setup-supabase.js \"YOUR_SUPABASE_URI\"" locally to push schema and seed user records.',
+            diagnostics,
+          },
+          { status: 503 }
+        );
+      }
+      throw tableErr;
+    }
 
     return NextResponse.json({
       status: 'healthy',

@@ -151,31 +151,29 @@ export async function POST(request: Request) {
     return response;
   } catch (error: any) {
     console.error('Login API error:', error);
-    const msg = error?.message || '';
-    const isDbError =
-      msg.includes("Can't reach database server") ||
-      msg.includes('connection') ||
-      msg.includes('connect') ||
-      msg.includes('ECONNREFUSED') ||
-      error?.code === 'P1001' ||
-      error?.code === 'P1000' ||
-      error?.code === 'P1017';
+    const msg = error?.message || 'Authentication error';
+    const code = error?.code || 'UNKNOWN';
 
-    let userFacingError = 'Authentication service error. Please try again.';
-    if (isDbError) {
-      if (process.env.VERCEL) {
-        userFacingError =
-          'Database connection failed on Vercel. Please ensure DATABASE_URL in Vercel Project Settings points to an accessible cloud PostgreSQL database (e.g. AWS RDS, Neon, Supabase) and is not set to localhost.';
-      } else {
-        userFacingError =
-          'Local database connection failed. Please ensure PostgreSQL is running on port 5433.';
-      }
-    } else if (msg) {
-      userFacingError = `Authentication error: ${msg}`;
+    let userFacingError = msg;
+    if (!process.env.DATABASE_URL) {
+      userFacingError =
+        'DATABASE_URL environment variable is missing in Vercel Project Settings. Please add it and redeploy.';
+    } else if (process.env.VERCEL && (process.env.DATABASE_URL.includes('localhost') || process.env.DATABASE_URL.includes('127.0.0.1'))) {
+      userFacingError =
+        'DATABASE_URL in Vercel is set to localhost. Cloud deployments cannot reach localhost. Please set it to your Supabase PostgreSQL pooler URI and redeploy.';
+    } else if (code === 'P2021' || msg.includes('does not exist')) {
+      userFacingError =
+        'Connected to Supabase, but the tables (users, outpasses, etc.) have not been created yet. Run "npx prisma db push" or "node scripts/setup-supabase.js" to create them.';
+    } else if (code === 'P1000' || msg.includes('password authentication failed') || msg.includes('Tenant or user not found')) {
+      userFacingError =
+        'Supabase authentication failed. Please check your database password in DATABASE_URL. If your password has special characters like @, #, $, or %, URL-encode them (e.g. @ is %40).';
+    } else if (code === 'P1001' || msg.includes("Can't reach database server") || msg.includes('connect')) {
+      userFacingError =
+        `Cannot reach database server (${code}): ${msg}. In Supabase, use the Connection Pooling URI (pooler.supabase.com port 6543) instead of direct connection.`;
     }
 
     return NextResponse.json(
-      { error: userFacingError, code: error?.code },
+      { error: userFacingError, code, details: msg },
       { status: 500 }
     );
   }
