@@ -164,6 +164,9 @@ export async function POST(request: Request) {
     } else if (code === 'P2021' || msg.includes('does not exist')) {
       userFacingError =
         'Connected to Supabase, but the tables (users, outpasses, etc.) have not been created yet. Open /setup-db in your browser to initialize them in 1 click, or run "node scripts/setup-supabase.js" locally.';
+    } else if (msg.includes('prepared statement') || msg.includes('42P05')) {
+      userFacingError =
+        'Supabase connection pooler requires ?pgbouncer=true. Please append ?pgbouncer=true to DATABASE_URL in Vercel Project Settings and redeploy.';
     } else if (code === 'P1000' || msg.includes('password authentication failed') || msg.includes('Tenant or user not found')) {
       userFacingError =
         'Supabase authentication failed. Please check your database password in DATABASE_URL. If your password has special characters like @, #, $, or %, URL-encode them (e.g. @ is %40).';
