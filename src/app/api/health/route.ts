@@ -42,7 +42,7 @@ export async function GET() {
             status: 'tables_missing',
             database: 'connected',
             error: 'Connected to Supabase PostgreSQL, but database tables (users, outpasses, etc.) do not exist yet.',
-            hint: 'Run "node scripts/setup-supabase.js \"YOUR_SUPABASE_URI\"" locally to push schema and seed user records.',
+            hint: 'Visit /setup-db in your browser to initialize in 1 click, or run "node scripts/setup-supabase.js \"YOUR_SUPABASE_URI\"" locally.',
             diagnostics,
           },
           { status: 503 }

@@ -173,9 +173,19 @@ export default function LoginPage() {
           {/* Form */}
           <div className="p-6 sm:p-8 space-y-5">
             {errorMsg && (
-              <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl flex items-center gap-2.5 text-xs text-rose-800">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{errorMsg}</span>
+              <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl flex items-start gap-2.5 text-xs text-rose-800">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <div>{errorMsg}</div>
+                  {(errorMsg.includes('tables') || errorMsg.includes('setup-supabase')) && (
+                    <a
+                      href="/setup-db"
+                      className="inline-flex items-center gap-1.5 mt-2 font-bold text-[#4A151B] bg-[#DEC48E] hover:bg-[#C5A059] px-3 py-1.5 rounded-lg text-xs transition shadow-sm"
+                    >
+                      <span>👉 Click here to Initialize Database Tables in 1-Click</span>
+                    </a>
+                  )}
+                </div>
               </div>
             )}
 
